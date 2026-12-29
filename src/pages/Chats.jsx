@@ -61,7 +61,11 @@ export default function Chats() {
   // real-time: refresh when the server pushes a new message / chat
   useEffect(() => {
     if (!user?.id) return;
-    const s = io(FILE_URL, { transports: ['websocket', 'polling'] });
+    const s = io(FILE_URL, {
+      transports: ['websocket', 'polling'],
+      // the server only pushes a user's events to their own signed-in sockets
+      auth: (cb) => cb({ token: localStorage.getItem('accessToken') }),
+    });
     const refresh = () => { qc.invalidateQueries({ queryKey: ['chats'] }); qc.invalidateQueries({ queryKey: ['messages'] }); };
     [`newMessage::${user.id}`, `newChat::${user.id}`, `chatDeletedForUser::${user.id}`].forEach((e) => s.on(e, refresh));
     return () => s.disconnect();
