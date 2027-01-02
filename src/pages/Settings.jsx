@@ -54,17 +54,33 @@ function PageEditor({ field, hint, initial, refetch }) {
   );
 }
 
+// international format: the app builds the WhatsApp and dialler links from it
+const phoneError = (value) => {
+  const text = value.trim();
+  if (!text) return '';
+  if (/[^\d+\s()-]/.test(text)) return 'Use digits only, with the country code.';
+  const digits = text.replace(/\D/g, '');
+  if (digits.startsWith('0')) return 'Start with the country code, for example +252.';
+  return digits.length < 8 || digits.length > 15 ? 'Enter the full number with the country code.' : '';
+};
+
 function ContactEditor() {
   const q = useQuery({ queryKey: ['support-contact'], queryFn: () => get('/support') });
-  const [f, setF] = useState({ email: '', phone: '' });
-  useEffect(() => { if (q.data?.data) setF({ email: q.data.data.email || '', phone: q.data.data.phone || '' }); }, [q.data]);
-  const save = useAction(() => api.put('/admin/support', f), { success: 'Support contact saved', onSuccess: () => q.refetch() });
+  const [f, setF] = useState({ whatsapp: '', phone: '' });
+  useEffect(() => { if (q.data?.data) setF({ whatsapp: q.data.data.whatsapp || '', phone: q.data.data.phone || '' }); }, [q.data]);
+  const clean = (value) => { const digits = value.replace(/\D/g, ''); return digits && `+${digits}`; };
+  const save = useAction(() => api.put('/admin/support', { whatsapp: clean(f.whatsapp), phone: clean(f.phone) }), { success: 'Support contact saved', onSuccess: () => q.refetch() });
+  const errors = { whatsapp: phoneError(f.whatsapp), phone: phoneError(f.phone) };
   return (
     <Card className="max-w-xl p-6">
-      <p className="mb-5 text-sm text-stone-500">Contact details users see when they need help.</p>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        <Input label="Support email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <Input label="Support phone" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+      <p className="mb-5 text-sm text-stone-500">The app opens these numbers from the WhatsApp and Call us buttons. Include the country code, for example +252 61 1234567.</p>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!errors.whatsapp && !errors.phone) save.mutate(); }}>
+        {[['whatsapp', 'WhatsApp number'], ['phone', 'Call number']].map(([key, label]) => (
+          <div key={key}>
+            <Input label={label} type="tel" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+            {errors[key] && <p className="mt-1 text-sm text-red-600">{errors[key]}</p>}
+          </div>
+        ))}
         <div className="flex justify-end"><Button type="submit" loading={save.isPending}>Save contact</Button></div>
       </form>
     </Card>
